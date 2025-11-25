@@ -1,0 +1,935 @@
+xopen("g0704P1.CNG.hoc")
+
+load_file("stdrun.hoc")
+load_file("nrngui.hoc")
+
+
+// objref cvode
+// cvode = new CVode()
+// cvode.active(1)
+
+objref apical_list
+apical_list = new SectionList()
+for (i = 24; i >= 0; i = i - 1) apic[i] apical_list.append()
+
+objref apical_tuft_list 
+apical_tuft_list = new SectionList()
+for (i = 18; i>=5; i = i - 1) apic[i] apical_tuft_list.append()
+
+objref apical_trunk_list
+apical_trunk_list = new SectionList()
+for (i = 4; i >=0; i = i - 1) apic[i] apical_trunk_list.append()
+
+objref soma_and_trunk_list
+soma_and_trunk_list = new SectionList()
+for (i = 4; i >=0; i = i - 1) apic[i] soma_and_trunk_list.append()
+soma soma_and_trunk_list.append()
+
+objref soma_and_apical_list
+soma_and_apical_list = new SectionList()
+for (i = 24; i >= 0; i = i - 1) apic[i] soma_and_apical_list.append()
+soma soma_and_apical_list.append()
+
+objref basal_list
+basal_list = new SectionList()
+for (i =85; i >= 0; i = i - 1) dend[i] basal_list.append()
+
+objref except_soma_list
+except_soma_list = new SectionList()
+for (i = 24; i >= 0; i = i - 1) apic[i] except_soma_list.append()
+for (i =85; i >= 0; i = i - 1) dend[i] except_soma_list.append()
+
+
+
+// GUI variables for conductance scaling
+ra_val = 110
+rm_val = 25000
+cm_soma = 3
+cm_apic = 2
+cm_bas = 2
+maxgnat = 2.04
+maxgnap = 0.005
+hcnbar = 0.00565
+kp_max = 0.00066
+kt_max = 0.00027
+kv3bar = 0.693
+imbar = 3.38e-5  
+skbar = 0.06
+//0.0441
+cahvabar = 0.000992
+calvabar = 0.00343
+kabar = 0.0077
+kdrbar = 0.0023
+bkbar = 0.0142
+decay_apical = 122
+decay_soma = 460
+
+proc update_Ra() {
+    forall {
+        Ra = ra_val
+        nseg = int((L / (0.1 * lambda_f(100)) + 0.9) / 2) * 2 + 1
+    }
+}
+
+ra_val_basal = 110
+proc update_Ra_basal() {
+    forsec basal_list {
+        Ra = ra_val_basal
+        nseg = int((L / (0.1 * lambda_f(100)) + 0.9) / 2) * 2 + 1
+    }
+}
+
+ra_val_apical = 110
+proc update_Ra_apical() {
+    forsec apical_list {
+        Ra = ra_val_apical
+        nseg = int((L / (0.1 * lambda_f(100)) + 0.9) / 2) * 2 + 1
+    }
+}
+
+proc update_Rm() {
+    forall {
+        Rm = rm_val
+        g_pas = 1 / Rm
+        nseg = int((L / (0.1 * lambda_f(100)) + 0.9) / 2) * 2 + 1
+    }
+}
+
+rm_val_basal = 25000
+proc update_Rm_basal() {
+    forsec basal_list {
+        Rm = rm_val_basal
+        g_pas = 1 / Rm
+        nseg = int((L / (0.1 * lambda_f(100)) + 0.9) / 2) * 2 + 1
+    }
+}
+
+
+proc update_cm_soma() {
+    soma {
+        cm = cm_soma
+         nseg = int((L / (0.1 * lambda_f(100)) + 0.9) / 2) * 2 + 1
+    }
+}
+
+proc update_cm_apical() {
+    forsec apical_list {
+        cm = cm_apic
+         nseg = int((L / (0.1 * lambda_f(100)) + 0.9) / 2) * 2 + 1
+    }
+}
+
+proc update_cm_basal() {
+    forsec basal_list {
+        cm = cm_bas
+         nseg = int((L / (0.1 * lambda_f(100)) + 0.9) / 2) * 2 + 1
+    }
+}
+
+proc update_nat_soma() {
+    soma {
+        gnafbar_nat = maxgnat
+    }
+}
+
+maxgnatapical = 0.5
+proc update_nat_apical() {
+    forsec apical_list {
+        if (ismembrane("nat")) {
+            for (x,0) {
+                gnafbar_nat(x) = maxgnatapical
+            }
+        }
+    }
+}
+
+maxgnatbasal = 0.02
+proc update_nat_basal() {
+    forsec basal_list {
+        for (x, 0) {
+            d = distance(x)
+            if (d <= 300) {
+                gnafbar_nat(x) = maxgnatbasal * (1 - d / 300)
+            } else {
+                gnafbar_nat(x) = 0
+            }
+        }
+    }
+}
+
+
+
+proc update_nap_soma_apical() {
+    forsec soma_and_apical_list {
+        for (x,0) {
+            gnapbar_nap(x) = maxgnap
+        }
+    }
+}
+
+maxgnapsoma = 0.00172
+proc update_nap_soma() {
+    soma {
+        for (x,0) {
+            gnapbar_nap(x) = maxgnapsoma
+        }
+    }
+}
+
+// maxgnapbasal = 0.0008
+// proc update_nap_basal() {
+//     forsec basal_list {
+//         for (x, 0) {
+//             d = distance(x)
+//             if (d >= 30 && d <= 50) {
+//                 gnapbar_nap(x) = maxgnapbasal
+//             } else {
+//                 gnapbar_nap(x) = 0.0002 * (maxgnapbasal / 0.0008)
+//             }
+//         }
+//     }
+// }
+
+maxgnapapical = 0.00172
+proc update_nap_apical() {
+    forsec apical_list {
+        for (x,0) {
+            gnapbar_nap(x) = maxgnapapical
+        }
+    }
+}
+
+proc update_hcn() {
+    forsec apical_list {
+        for (x, 0) {
+            d = distance(x)
+            if (d <= 850) {
+                gIhbar_ih(x) = hcnbar * ((-0.000087 + (0.0002 * exp(d / 253.18))) / 0.00565)
+            } else {
+                gIhbar_ih(x) = hcnbar
+            }
+        }
+    }
+    forsec basal_list for (x, 0) gIhbar_ih(x) = hcnbar * (0.0002 / 0.00565)
+    soma {
+        gIhbar_ih = hcnbar * (0.00008 / 0.00565)
+    } 
+}
+
+hcnbar_soma = 0.000008
+//0.00008
+proc update_hcn_soma() {
+    soma {
+        gIhbar_ih = hcnbar_soma
+    }
+}
+
+hcnbar_basal = 0.00002
+//0.0002
+proc update_hcn_basal() {
+    forsec basal_list {
+        gIhbar_ih = hcnbar_basal
+    }
+}
+
+hcnbar_apical_scale = 0.1
+//1
+proc update_hcn_apical_scale() {
+    forsec apical_list {
+        for (x, 0) {
+        d = distance(x)
+        if (d <= 850) {
+            gIhbar_ih(x) = hcnbar_apical_scale * (-0.000087 + (0.0002 * exp(d / 253.18)))
+        } else {
+            gIhbar_ih(x) =  hcnbar_apical_scale * 0.00565  
+        }
+    }
+    }
+}
+
+
+proc update_kp() {
+    forsec soma_and_trunk_list {
+        for (x, 0) {
+        d = distance(x)
+        if (d<=850) {
+            gK_Pstbar_K_Pst(x) = kp_max *  (0.00066 - 0.00066*d/850) / 0.00066
+        } else {
+            gK_Pstbar_K_Pst(x) = 0
+        }
+    }
+    }
+}
+
+proc update_kt() {
+    forsec soma_and_trunk_list {
+        for (x, 0) {
+        d = distance(x)
+        if (d<=850) {
+            gK_Tstbar_K_Tst(x) = kt_max * (0.00027 - 0.00027*d/850) / 0.00027
+        } else {
+            gK_Tstbar_K_Tst(x) = 0
+        }
+    }
+    }
+}
+
+proc update_kv3() {
+    soma {
+        gSKv3_1bar_SKv3_1 = kv3bar
+    } 
+    forsec apical_list for (x,0) gSKv3_1bar_SKv3_1(x) = (kv3bar / 0.693) * 2
+    //0.000131
+}
+
+kv3bar_soma = 1
+//0.693
+proc update_kv3_soma() {
+    soma {
+        gSKv3_1bar_SKv3_1 = kv3bar_soma
+    } 
+}
+
+kv3bar_apical = 2
+//0.000131
+proc update_kv3_apical() {
+    forsec apical_list{
+        for (x,0) {
+            gSKv3_1bar_SKv3_1(x) = kv3bar_apical
+        }
+    } 
+}
+
+proc update_im() {
+       forsec apical_list {
+       for (x,0) {
+           gImbar_Im(x) = imbar
+       }
+   }
+}
+
+proc update_sk() {
+    soma {
+        gSK_E2bar_SK_E2 = skbar
+    } 
+    forsec apical_list for (x,0) gSK_E2bar_SK_E2(x) = 0.00006 * (skbar / 0.06)
+}
+
+skbar_soma = 0.06
+proc update_sk_soma() {
+    soma {
+        gSK_E2bar_SK_E2 = skbar_soma
+    } 
+}
+
+skbar_apical = 0.00006
+proc update_sk_apical() {
+    forsec apical_list{
+        for (x,0) {
+            gSK_E2bar_SK_E2(x) = skbar_apical
+        }
+    } 
+}
+
+proc update_bk() {
+    forsec soma_and_trunk_list {
+        for (x,0) {
+            gbar_bk(x) = bkbar
+        }
+    }
+}
+
+proc update_cahva() {
+    forsec apical_list {
+        for (x, 0) {
+        d = distance(x)
+        if (d <= 1000 && d >= 880) {
+            gCa_HVAbar_Ca_HVA(x) = 0.00278 * (cahvabar / 0.000992)
+        } else {
+            gCa_HVAbar_Ca_HVA(x) = 0.000278 * (cahvabar / 0.000992)           
+        }
+    }
+    }
+    soma {
+        gCa_HVAbar_Ca_HVA = cahvabar
+    }
+}
+
+
+cahvabar_soma = 0.000992
+proc update_cahva_soma() {
+    soma {
+        gCa_HVAbar_Ca_HVA = cahvabar_soma
+    }
+}
+
+cahvabar_apical = 0.00278
+proc update_cahva_apical() {
+    forsec apical_list {
+        for (x, 0) {
+        d = distance(x)
+        if (d <= 1000 && d >= 880) {
+            gCa_HVAbar_Ca_HVA(x) = cahvabar_apical
+        } else {
+            gCa_HVAbar_Ca_HVA(x) = cahvabar_apical / 10   
+        }
+    }
+    }
+    
+}
+
+
+proc update_calva() {
+    forsec apical_list {
+        for (x, 0) {
+        d = distance(x)
+            if (d <= 1000 && d >= 880) {
+                gCa_LVAstbar_Ca_LVAst(x) = 0.0935 * (calvabar / 0.00343)
+            } else {
+               gCa_LVAstbar_Ca_LVAst(x) = 0.000935 * (calvabar / 0.00343)
+            }
+        }
+    }
+    soma {
+        gCa_LVAstbar_Ca_LVAst = calvabar
+    }
+}
+
+calvabar_soma = 0.00343
+proc update_calva_soma() {
+    soma {
+        gCa_LVAstbar_Ca_LVAst = calvabar_soma
+    }
+}
+
+calvabar_apical = 0.0935
+proc update_calva_apical() {
+    forsec apical_list {
+        for (x, 0) {
+        d = distance(x)
+        if (d <= 1000 && d >= 880) {
+            gCa_LVAstbar_Ca_LVAst(x) = calvabar_apical
+        } else {
+            gCa_LVAstbar_Ca_LVAst(x) = calvabar_apical / 10   
+        }
+    }
+    }
+    
+}
+
+
+proc update_ka_tuft() {
+    forsec apical_tuft_list {
+        for (x,0) {
+            gbar_ka(x) = kabar
+        }
+    }
+}
+
+maxkabasal = 0.00077
+proc update_ka_basal() {
+    forsec basal_list {
+        for (x, 0) {
+            gbar_ka(x) = maxkabasal
+        }
+    }
+}
+
+proc update_kdr_tuft() {
+    forsec apical_tuft_list {
+        for (x,0) {
+            gbar_kdrTraub(x) = kdrbar
+        }
+    }
+}
+
+maxkdrbasal = 0.00023
+proc update_kdr_basal() {
+    forsec basal_list {
+        for (x, 0) {
+            gbar_kdrTraub(x) = maxkdrbasal
+        }
+    }
+}
+
+
+
+proc update_cadyn() {
+    soma  {
+        decay_CaDynamics_E2 = decay_soma
+    }
+    forsec apical_list {
+        for (x,0) {
+            decay_CaDynamics_E2(x) = decay_apical
+        }  
+    }
+}
+
+
+
+
+
+
+
+
+access soma
+distance(0, 0.5)
+
+
+
+
+
+
+// HCN and pas: 
+soma {
+    insert pas
+    insert ih
+    Ra = 110
+    cm = 3
+    for (x,0) {
+        g_pas = 1.0 / 25000 
+        e_pas = -85
+        
+    }
+    nseg = int((L / (0.1 * lambda_f(100)) + 0.9) / 2) * 2 + 1
+    for(x,0) {
+        gIhbar_ih(x) = 0.000008
+        //0.00008
+    }
+    insert minmax
+
+}
+
+forsec apical_list {
+    insert pas
+    Ra = 110
+    cm = 2
+    for (x,0) {
+        g_pas = 1.0 / 25000 
+        e_pas = -85
+    }
+    nseg = int((L / (0.1 * lambda_f(100)) + 0.9) / 2) * 2 + 1
+    insert minmax
+
+    insert ih
+    for (x, 0) {
+        d = distance(x)
+        if (d <= 850) {
+            gIhbar_ih(x) = 0.1 * (-0.000087 + (0.0002 * exp(d / 253.18)))
+        } else {
+            gIhbar_ih(x) = 0.1 * 0.00565
+            
+        }
+        //1
+
+        // gIhbar_ih(x) = (-0.000087 + (0.0002 * exp(d / 253.18)))
+
+    }
+}
+
+forsec basal_list {
+    insert pas
+    insert ih
+    Ra = 110
+    cm = 2
+    for (x,0) {
+        g_pas = 1.0 / 25000 
+        e_pas = -85
+        gIhbar_ih(x) = 0.00002
+        //0.0002
+    }
+    nseg = int((L / (0.1 * lambda_f(100)) + 0.9) / 2) * 2 + 1
+    insert minmax
+    
+}
+
+
+
+
+
+
+// Nat :
+
+forsec apical_list {
+    insert nat
+    gnafbar_nat = 0.5
+}
+
+soma {
+    insert nat
+    gnafbar_nat = 2.04
+}
+
+
+
+
+
+
+
+
+// Nap
+
+forsec soma_and_apical_list {
+    insert nap
+}
+
+
+
+
+
+// kp
+
+forsec soma_and_trunk_list {
+    insert K_Pst
+    for (x, 0) {
+        d = distance(x)
+        if (d<=850) {
+            gK_Pstbar_K_Pst(x) = 0.00066 - 0.00066*d/850
+        } else {
+            gK_Pstbar_K_Pst(x) = 0
+        }
+    }
+}
+
+
+
+
+
+
+// kt
+
+forsec soma_and_trunk_list {
+    insert K_Tst
+    for (x, 0) {
+        d = distance(x)
+        if (d<=850) {
+            gK_Tstbar_K_Tst(x) = 0.00027 - 0.00027*d/850
+        } else {
+            gK_Tstbar_K_Tst(x) = 0
+        }
+    }
+}
+
+
+
+
+
+
+// kv3.1
+
+soma {
+    insert SKv3_1
+    gSKv3_1bar_SKv3_1 = 1
+    //0.693
+}
+
+forsec apical_list {
+    insert SKv3_1
+    gSKv3_1bar_SKv3_1 = 2
+    //0.000131
+}
+
+
+
+
+
+// M type k
+
+forsec apical_list {
+    insert Im
+}
+
+
+
+
+
+// calcium
+
+soma {
+    insert CaDynamics_E2
+    gamma_CaDynamics_E2 = 0.000501
+    decay_CaDynamics_E2 = 460
+}
+
+forsec apical_list {
+    insert CaDynamics_E2
+    gamma_CaDynamics_E2 = 0.000509
+    decay_CaDynamics_E2 = 122
+}
+
+
+
+
+
+// sk
+
+soma {
+    insert SK_E2
+    gSK_E2bar_SK_E2 = 0.06
+}
+
+forsec apical_list {
+    insert SK_E2
+    gSK_E2bar_SK_E2 = 0.00006
+}
+
+// BK
+
+forsec soma_and_trunk_list {
+    insert bk
+    gbar_bk = 0.0142
+}
+
+
+
+
+// ca HVA
+
+soma {
+    insert Ca_HVA
+    gCa_HVAbar_Ca_HVA = 0.000992
+}
+
+forsec apical_list {
+    insert Ca_HVA
+    for (x, 0) {
+        d = distance(x)
+        if (d <= 1000 && d >= 880) {
+            gCa_HVAbar_Ca_HVA(x) = 0.00278
+        } else {
+            gCa_HVAbar_Ca_HVA(x) = 0.000278            
+        }
+    }
+}
+
+
+
+
+
+// ca LVA 
+
+soma {
+    insert Ca_LVAst
+    gCa_LVAstbar_Ca_LVAst = 0.00343
+}
+
+forsec apical_list {
+    insert Ca_LVAst
+    for (x, 0) {
+        d = distance(x)
+        if (d <= 1000 && d >= 880) {
+            gCa_LVAstbar_Ca_LVAst = 0.0935
+        } else {
+            gCa_LVAstbar_Ca_LVAst = 0.000935
+            
+        }
+    }
+}
+
+
+
+// KDR
+
+// tuft from new paper
+
+forsec apical_tuft_list {
+    insert kdrTraub
+    gbar_kdrTraub = 0.0023
+}
+
+
+
+
+//KA
+
+
+forsec apical_tuft_list {
+    insert ka 
+    gbar_ka = 0.0077
+}
+
+
+// basal is taken from paper
+
+forsec basal_list {
+
+    insert nat
+
+    for (x,0) {
+        d = distance(x)
+        if (d <= 300) {
+            gnafbar_nat(x) = 0.02 * (1 - d / 300)   
+        } else {
+            gnafbar_nat(x) = 0
+        }
+    }
+
+    insert kdrTraub
+    insert ka
+
+    for (x,0) {
+        gbar_kdrTraub(x) = 0.00023
+        gbar_ka(x) = 0.00077
+    }
+
+ 
+    insert Ca_HVA
+    for (x,0) {
+        gCa_HVAbar_Ca_HVA(x) = 0.00005  
+    }
+
+    insert CaDynamics_E2
+    gamma_CaDynamics_E2 = 0.000509
+    decay_CaDynamics_E2 = 122
+}
+
+tstop = 1000
+
+
+// // objref outf
+// // outf = new File()
+// // outf.wopen("rin_vs_distance_all_segments.txt")
+// // outf.printf("%% Distance_from_soma_um\tRin_MOhm\tSection\n")
+
+// // objref stim
+// // strdef secname_str
+
+// // forall {
+// //     secname_str = secname()
+// //     for (x, 0) {
+// //         stim = new IClamp(x)
+// //         stim.del = 100
+// //         stim.dur = 500
+// //         stim.amp = stim_amp
+
+// //         init()
+// //         run()
+
+// //         Rin = (vmax_minmax(x) - e_pas) / stim_amp
+// //         dist = distance(x)
+// //         outf.printf("%g\t%g\n", dist, Rin)
+
+// //         vmax_minmax(x) = -1e9
+// //         vmin_minmax(x) = 1e9
+// //     }
+// // }
+
+// // outf.close()
+// // print " Output saved to 'rin_vs_distance_all_segments.txt'"
+
+
+
+objectvar stim
+duration = 500
+dt = 0.002
+stamp = 0.7
+delay = 150
+
+soma stim = new IClamp(0.5)
+stim.del = 150
+stim.dur = duration
+stim.amp = stamp
+
+
+proc update_stamp() {
+    stim.amp = stamp
+}
+
+proc update_dur() {
+    stim.dur = duration
+}
+
+proc update_delay() {
+    stim.del = delay
+}
+
+tstop 
+
+tstop_val = 1000
+tstop = tstop_val
+proc update_tstop() {
+    tstop = tstop_val
+}
+
+xpanel("Parameters")
+xvalue("amp","stamp",1,"update_stamp()",1,1)
+xvalue("dur","duration",1,"update_dur()",1,1)
+xvalue("del","delay",1,"update_delay()",1,1)
+xvalue("tstop","tstop_val",1,"update_tstop()",1,1)
+
+
+xvalue("Ra", "ra_val", 1, "update_Ra()", 1, 1)
+xvalue("Ra_basal", "ra_val_basal", 1, "update_Ra_basal()", 1, 1)
+xvalue("Ra_apical", "ra_val_apical", 1, "update_Ra_apical()", 1, 1)
+xvalue("Rm", "rm_val", 1, "update_Rm()", 1, 1)
+xvalue("Rm_basal", "rm_val_basal", 1, "update_Rm_basal()", 1,1)
+xvalue("Cm_soma", "cm_soma",    1, "update_cm_soma()",    1,1)
+xvalue("Cm_apic", "cm_apic",    1, "update_cm_apical()",  1,1)
+xvalue("Cm_basal","cm_bas",     1, "update_cm_basal()",   1,1)
+
+xvalue("nat_soma","maxgnat",1,"update_nat_soma()",1,1)
+xvalue("nat_apical","maxgnatapical",1,"update_nat_apical()",1,1)
+xvalue("nat_basal","maxgnatbasal",1,"update_nat_basal()",1,1)
+
+xvalue("nap_soma_apic","maxgnap",1,"update_nap_soma_apical()",1,1)
+xvalue("napsoma","maxgnapsoma",1,"update_nap_soma()",1,1)
+xvalue("napapical","maxgnapapical",1,"update_nap_apical()",1,1)
+// xvalue("nap_basal","maxgnapbasal",1,"update_nap_basal()",1,1)
+
+xvalue("hcn","hcnbar",1,"update_hcn()",1,1)
+xvalue("hcnsoma","hcnbar_soma",1,"update_hcn_soma()",1,1)
+xvalue("hcnbasal","hcnbar_basal",1,"update_hcn_basal()",1,1)
+xvalue("hcn_apic_scale","hcnbar_apical_scale",1,"update_hcn_apical_scale()",1,1)
+
+xvalue("kp","kp_max",1,"update_kp()",1,1)
+xvalue("kt","kt_max",1,"update_kt()",1,1)
+
+xvalue("kv3","kv3bar",1,"update_kv3()",1,1)
+xvalue("kv3soma","kv3bar_soma",1,"update_kv3_soma()",1,1)
+xvalue("kv3apical","kv3bar_apical",1,"update_kv3_apical()",1,1)
+
+xvalue("im","imbar",1,"update_im()",1,1)
+
+xvalue("sk","skbar",1,"update_sk()",1,1)
+xvalue("sksoma","skbar_soma",1,"update_sk_soma()",1,1)
+xvalue("skapical","skbar_apical",1,"update_sk_apical()",1,1)
+
+xvalue("bk","bkbar",1,"update_bk()",1,1)
+
+xvalue("ka_tuft","kabar",1,"update_ka_tuft()",1,1)
+xvalue("ka_basal","maxkabasal",1,"update_ka_basal()",1,1)
+
+xvalue("kdr_tuft","kdrbar",1,"update_kdr_tuft()",1,1)
+xvalue("kdr_basal","maxkdrbasal",1,"update_kdr_basal()",1,1)
+
+xvalue("cahva","cahvabar",1,"update_cahva()",1,1)
+xvalue("cahvasoma","cahvabar_soma",1,"update_cahva_soma()",1,1)
+xvalue("cahvaapical","cahvabar_apical",1,"update_cahva_apical()",1,1)
+
+xvalue("calva","calvabar",1,"update_calva()",1,1)
+xvalue("calvasoma","calvabar_soma",1,"update_calva_soma()",1,1)
+xvalue("calvaapical","calvabar_apical",1,"update_calva_apical()",1,1)
+xvalue("decay_apical","decay_apical",1,"update_cadyn()",1,1)
+xvalue("decay_soma","decay_soma",1,"update_cadyn()",1,1)
+
+
+xpanel()
+   
+
+nrncontrolmenu()
+
+
+v_init = -74
+finitialize(v_init)
+fcurrent() 
+
+
+objref g
+g = new Graph()
+g.size(0, tstop, -80, 40)
+g.addvar("soma.v(0.5)", &soma.v(0.5), 1, 1)
+g.exec_menu("View = plot") 
+graphList[0].append(g)
+
+
+// run()

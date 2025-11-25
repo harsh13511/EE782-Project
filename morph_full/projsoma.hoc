@@ -1,0 +1,144 @@
+load_file("stdrun.hoc")
+load_file("nrngui.hoc")
+
+create soma
+soma {pt3dclear()
+	pt3dadd(-8.4996, 0, 0, 16.9992)
+	pt3dadd(0, 0, 0, 16.9992)
+	pt3dadd(8.4996, 0, 0, 16.9992)
+  }
+  access soma
+  distance(0, 0.5)
+
+  // HCN and pas
+
+  soma {
+    insert pas
+    insert ih
+    Ra = 110
+    cm = 3
+    for (x,0) {
+        g_pas = 1.0 / 25000 
+        e_pas = -85
+        
+    }
+    nseg = int((L / (0.1 * lambda_f(100)) + 0.9) / 2) * 2 + 1
+    for(x,0) {
+        gIhbar_ih(x) = 0.00008
+    }
+    insert minmax
+
+}
+
+// Nat :
+
+soma {
+    insert nat
+    gnafbar_nat = 2.04
+}
+
+// Nap
+
+soma {
+    insert nap
+}
+
+// kp
+
+soma {
+    insert K_Pst
+    for (x, 0) {
+        d = distance(x)
+        if (d<=850) {
+            gK_Pstbar_K_Pst(x) = 0.00066 - 0.00066*d/850
+        } else {
+            gK_Pstbar_K_Pst(x) = 0
+        }
+    }
+}
+
+// kt
+
+soma {
+    insert K_Tst
+    for (x, 0) {
+        d = distance(x)
+        if (d<=850) {
+            gK_Tstbar_K_Tst(x) = 0.00027 - 0.00027*d/850
+        } else {
+            gK_Tstbar_K_Tst(x) = 0
+        }
+    }
+}
+
+// kv3.1
+
+soma {
+    insert SKv3_1
+    gSKv3_1bar_SKv3_1 = 0.693
+}
+
+// calcium
+
+soma {
+    insert CaDynamics_E2
+    gamma_CaDynamics_E2 = 0.000501
+    decay_CaDynamics_E2 = 460
+}
+
+// sk
+
+soma {
+    insert SK_E2
+    gSK_E2bar_SK_E2 = 0.0441
+}
+
+// BK
+
+soma {
+    insert bk
+    gbar_bk = 0.0142
+}
+
+// ca HVA
+
+soma {
+    insert Ca_HVA
+    gCa_HVAbar_Ca_HVA = 0.000992
+}
+
+// ca LVA 
+
+soma {
+    insert Ca_LVAst
+    gCa_LVAstbar_Ca_LVAst = 0.00343
+}
+
+objectvar stim
+duration = 150
+stamp = 0.7
+delay = 150
+
+soma stim = new IClamp(0.5)
+stim.del = 150
+stim.dur = duration
+stim.amp = stamp
+
+tstop = 500
+
+nrncontrolmenu()
+
+
+v_init = -65
+finitialize(v_init)
+fcurrent() 
+
+objref g
+g = new Graph()
+g.size(0, tstop, -80, 40)
+g.addvar("soma.v(0.5)", &soma.v(0.5), 1, 1)
+g.exec_menu("View = plot") 
+graphList[0].append(g)
+
+
+// run()
